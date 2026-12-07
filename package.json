@@ -1,0 +1,1 @@
+{"description":"Long Tail hackathon: token risk semaphore, honest DCA simulator and watch agent for Solana long-tail tokens, powered by the CoinGecko API.","engines":{"node":">=22"},"name":"long-tail-guardian","private":true,"scripts":{"start":"node server.mjs","test":"node --test"},"type":"module","version":"0.1.0"}
