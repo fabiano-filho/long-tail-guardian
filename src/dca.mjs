@@ -38,6 +38,8 @@ export function simulateDca(series, { amountPerBuy = 100, intervalDays = 7 } = {
     }
   }
 
+  if(buys.length < 2) throw new Error('Not enough history for two recurring purchases at this interval.');
+
   const last = curve[curve.length - 1];
   const finalValue = last.value;
   const pnl = finalValue - invested;

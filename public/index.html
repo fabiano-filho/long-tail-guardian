@@ -10,31 +10,30 @@
 </head>
 <body>
 <main>
-<header class="hero">
-<p class="eyebrow">SOLANA MARKET INTELLIGENCE <span> / </span> COINGECKO DATA</p>
-<h1>Long Tail Guardian<span>.</span></h1>
-<p class="intro">Look beyond the price. See what the data says, what it doesn't, and what changed since you last checked.</p>
-<p id="connection" class="source" role="status">Checking data source…</p>
-</header>
-<nav aria-label="Tools"><a href="#risk">01 Risk check</a><a href="#dca">02 DCA simulator</a><a href="#watch">03 Watch agent</a></nav>
-<section id="risk" class="card">
-<div class="eyebrow">01 / UNDERSTAND</div><h2>Token risk check</h2>
-<p>See whether thin liquidity, unusual price moves or missing data warrant a closer look. This does not determine whether a token is a scam.</p>
-<form id="risk-form"><label class="token">Solana mint or CoinGecko ID<input id="risk-q" placeholder="bonk" required maxlength="80" spellcheck="false" autocomplete="off"></label><button>Check risk</button></form>
-<div id="risk-result" aria-live="polite"></div>
+<header class="topbar"><div class="brand">Long Tail Guardian</div><p id="connection" class="sr-only" role="status">Checking source…</p></header>
+<section id="intro" class="hero">
+
+<h1>How much could you get if you sold this token?</h1>
+<p class="intro">Try a real token with a sample investment. No wallet or trade required.</p>
 </section>
-<section id="dca" class="card">
-<div class="eyebrow">02 / SIMULATE</div><h2>Honest DCA</h2>
-<p>Replay recurring buys across the available daily history, including the worst loss along the way.</p>
-<form id="dca-form"><label class="token">Solana mint or CoinGecko ID<input id="dca-q" placeholder="bonk" required maxlength="80" spellcheck="false" autocomplete="off"></label><label>USD per buy<input id="dca-amount" type="number" value="100" min="0.01" max="10000000" step="0.01" required></label><label>Every (days)<input id="dca-interval" type="number" value="7" min="1" max="180" step="1" required></label><button>Simulate</button></form>
-<div id="dca-result" aria-live="polite"></div>
-<canvas id="dca-chart" width="840" height="250" aria-label="Portfolio value and total invested over time" role="img" hidden></canvas>
+<details id="search" class="search-card" open><summary id="search-summary" hidden>Check another token</summary><div class="search-fields">
+<div class="examples"><button id="example-bonk" type="button">Try with BONK</button><button id="example-boden" type="button" class="quiet">Try with BODEN</button><button id="example-demo" type="button" class="quiet" hidden>Try sample data</button></div>
+<form id="analyze-form"><label class="token">Or use your own token address<input id="analyze-q" placeholder="Paste a Solana token address" required maxlength="80" spellcheck="false" autocomplete="off" aria-describedby="input-error"></label><button id="analyze-button" class="quiet">Check exit</button></form>
+<p id="input-error" class="error" role="alert" hidden></p>
+</div></details>
+<p id="analyze-status" class="sr-only" role="status"></p>
+<div id="analyze-result" aria-busy="false"></div>
+<section id="trend" class="trend" aria-labelledby="trend-title" hidden>
+<header class="trend-head"><div><p class="trend-kicker">SIMULATED POSITION</p><h2 id="trend-title">How the value moved</h2></div><div id="trend-loss" class="trend-loss" hidden></div></header>
+<div class="legend"><span>Position value</span><span>Contributions</span></div>
+<canvas id="dca-chart" width="840" height="166" aria-label="Historical position value and total contributions over time, both in USD" role="img"></canvas>
 </section>
-<section id="watch" class="card">
-<div class="eyebrow">03 / MONITOR</div><h2>Watch agent</h2>
+<details id="chart-section" class="disclosure" hidden><summary>Method and risk details</summary><div id="analysis-details"></div></details>
+<section id="watch" class="card" hidden>
+<p class="eyebrow">OPTIONAL / MONITOR</p><h2>Watch agent</h2>
 <p>Save up to ten tokens. Compare new observations for liquidity drops, volume changes and large moves. Nothing is traded.</p>
 <p id="watch-mode"></p>
-<form id="watch-form"><label class="token">Solana mint or CoinGecko ID<input id="watch-q" placeholder="bonk" required maxlength="80" spellcheck="false" autocomplete="off"></label><button>Add token</button><button id="watch-check" type="button" class="quiet">Check now</button></form>
+<form id="watch-form"><label class="token">Solana mint or CoinGecko ID<input id="watch-q" placeholder="bonk" required maxlength="80" spellcheck="false" autocomplete="off"></label><button>Add token</button><button id="watch-use" type="button" class="quiet" hidden>Use analyzed token</button><button id="watch-check" type="button" class="quiet">Check now</button></form>
 <p id="watch-status" role="status"></p><div id="watch-result" aria-live="polite"></div>
 </section>
 <footer>Market data: <a href="https://www.coingecko.com/en/api">CoinGecko API</a>. Token-account concentration: Solana RPC when available. Educational only; not investment advice.</footer>

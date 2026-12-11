@@ -1,36 +1,34 @@
 # Long Tail Guardian
 
-A risk lens, historical simulator and watch agent for Solana's long-tail tokens. Built for the [CoinGecko × Superteam Long Tail hackathon](https://superteam.fun/earn/hackathon/long-tail). It never connects to a wallet or places a trade.
+How much could you get if you sold this token? Long Tail Guardian uses CoinGecko price history to simulate a sample investment in a Solana token and asks Jupiter for a current estimate for selling that many tokens. It never connects to a wallet, builds a trade or places an order.
 
-## Run locally
+## Run locally from a clean clone
 
-Requirements: Node.js 22+ and npm. No third-party dependencies.
+Use Node.js 22 or newer and npm. No dependencies to install.
 
 ```sh
-npm start
+git clone https://github.com/fabiano-filho/long-tail-guardian.git
+cd long-tail-guardian
 npm test
+GUARDIAN_READ_ONLY=1 npm start
 ```
 
-Open http://127.0.0.1:3000. With no key, the app uses clearly labeled, deterministic demo data. For live data, copy `.env.example` to `.env` and set `COINGECKO_API_KEY` locally. The default targets the Pro API; for a CoinGecko Demo API key, also set `COINGECKO_DEMO_KEY=1` (some history endpoints may be unavailable). Keep `.env` out of Git, screenshots, and videos.
+Open http://127.0.0.1:3000 and select **Try sample data** to see the simulation without credentials. This clearly labeled synthetic sample has no sale quote. On Windows PowerShell, replace the last line with `$env:GUARDIAN_READ_ONLY='1'; npm start`.
 
-1. **Risk check:** enter a Solana mint or a lowercase CoinGecko ID such as `bonk`. Read the reasons, not just the color. Missing observations raise the heuristic risk score. A green result is not proof of safety. An observed pool's age is a proxy, not proof of mint age. The largest Solana token account may be an exchange, pool or other custody account; unavailable concentration is not zero.
-2. **DCA:** choose a dollar amount and whole calendar-day interval. Purchases occur at available daily observations from the first through the last date; a series with gaps is rejected rather than fabricated. Compare final value, minimum portfolio value, worst unrealized dollar loss, and the drawdown after removing the effect of deposits. The one-time-buy comparison uses the same total cash on day one. USD, no fees/slippage/taxes, not a return forecast.
-3. **Watch agent:** add a token, then choose **Check now**. It checks liquidity drops, volume spikes/collapses and price moves. By default checks are manual; `WATCH_INTERVAL_MINUTES=15` enables background checks while the server is running (5–1440 minutes). Recent alerts and observations persist to the local JSON file. No Telegram integration or promise of continuous operation.
+### Try BONK with live data
 
-## What CoinGecko powers
+1. Copy `.env.example` to `.env` and fill in `COINGECKO_API_KEY` and `JUPITER_API_KEY` server-side. Use `COINGECKO_DEMO_KEY=1` only for a CoinGecko Demo key; some history endpoints may be unavailable on that plan. Keep `.env` out of Git, screenshots and video.
+2. Start or restart with `npm start`. Keep `GUARDIAN_READ_ONLY=1` in `.env` so the legacy single-user watchlist is disabled.
+3. Click **Try with BONK**. No address or wallet is needed. For a different token, paste its Solana address and click **Check exit**.
+4. The main number is a time-stamped sale estimate in USDC for the simulated token amount, not a trade or money received. Below it, the app separates the total you would have put in (US$100 every 7 days) from the theoretical value at the last completed daily price. The chart compares contributions and position value; it does not plot the quote.
 
-| Feature | Server-side data |
-|---|---|
-| Resolve a Solana mint or a CoinGecko ID | `/coins/solana/contract/{mint}`, `/coins/{id}` |
-| Liquidity and on-chain market snapshot | `/onchain/networks/solana/tokens/{mint}` |
-| Historical volatility and DCA for listed tokens | `/coins/{id}/market_chart` in USD |
-| Observed pool age and history for unlisted mints | `/onchain/networks/solana/tokens/{mint}/pools` and `/onchain/networks/solana/pools/{pool}/ohlcv/day`, requesting the correct token side in USD |
-| Largest token account share | Separate Solana RPC call, when available; not a market data source |
+If Jupiter is unavailable or finds no route, the app keeps available history and offers **Try again** or **Check another token**. It does not conclude that the token cannot be sold. Missing history and an unavailable data source are separate states. The difference between a historical-price estimate in USD and a current route quote in USDC is not slippage.
 
-If CoinGecko cannot resolve a live query, risk or simulation may return a labeled demo, not a made-up real result. Watch checks never replace a real snapshot with a demo. OHLCV fallback reflects one observed pool, not all venues. The current UTC day's partial observation is excluded from historical calculations.
+## Data sources
 
-## Operator notes
+- **CoinGecko:** token identity, observed pools/liquidity, market snapshot and historical daily USD prices. On-chain OHLCV fallback refers to an observed pool, not all venues.
+- **Solana:** mint identity and token units via RPC; token-account context where available.
+- **Jupiter Metis:** read-only estimate from available Solana routes to USDC for the requested size. No wallet, signing or swap.
+- **Simulation:** completed UTC daily observations only; missing days are not fabricated. No fees, taxes or return forecast. Optional risk signals are heuristic and do not certify safety.
 
-The app binds to loopback by default; the watchlist is single-user and not protected by logins. Do not expose it publicly without authentication, rate limits, and per-user storage. Use a persistent data volume for a managed single-user deployment. Keep the CoinGecko key server-side. Automated checks contact CoinGecko and consume API quota. No coins or payment credentials are needed.
-
-See [the recording checklist and draft submissions](docs/hackathon.md) for the remaining hackathon work.
+See [the Consumer Apps demo checklist](docs/hackathon.md). No public demo or submission is assumed by these instructions.

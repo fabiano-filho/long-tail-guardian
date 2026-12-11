@@ -1,6 +1,4 @@
-// Deterministic demo data, used only when no COINGECKO_API_KEY is configured
-// (or when the live API call fails). The UI always labels this as DEMO so
-// nobody mistakes it for real market data.
+// Deterministic sample shown only in explicit no-key demo mode.
 
 function seededRandom(seed) {
   let s = seed >>> 0;

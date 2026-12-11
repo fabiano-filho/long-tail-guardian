@@ -2,8 +2,8 @@
 //
 // With COINGECKO_API_KEY set (Analyst plan key from the Long Tail access
 // form) it calls the Pro API. Set COINGECKO_DEMO_KEY=1 for a free demo key.
-// Without a key — or if a live call fails — callers fall back to demo data
-// and the UI labels it as such. The key is read from the environment only
+// Only the explicit demo-longtail query can use the no-key demo. A live
+// lookup failure is reported, never replaced. The key is read from the environment only
 // and is never sent to the browser.
 //
 // Data sources (all CoinGecko, server-side):
@@ -31,22 +31,24 @@ loadEnv();
 
 const apiKey = process.env.COINGECKO_API_KEY || '';
 const isDemoKey = process.env.COINGECKO_DEMO_KEY === '1';
+const allowPublicApi = process.env.GUARDIAN_PUBLIC_APIS === '1';
 const base =
-  (isDemoKey ? 'https://api.coingecko.com/api/v3' : 'https://pro-api.coingecko.com/api/v3');
+  (isDemoKey || !apiKey ? 'https://api.coingecko.com/api/v3' : 'https://pro-api.coingecko.com/api/v3');
 const solanaRpc = process.env.SOLANA_RPC_URL || 'https://api.mainnet-beta.solana.com';
 
 export const hasApiKey = Boolean(apiKey);
+export const liveMarketEnabled = hasApiKey || allowPublicApi;
 
 async function cg(path) {
   const res = await fetch(`${base}${path}`, {
     headers: {
       accept: 'application/json',
-      [isDemoKey ? 'x-cg-demo-api-key' : 'x-cg-pro-api-key']: apiKey,
+      ...(apiKey ? {[isDemoKey ? 'x-cg-demo-api-key' : 'x-cg-pro-api-key']:apiKey} : {}),
     },
     redirect: 'error',
     signal: AbortSignal.timeout(8_000),
   });
-  if (!res.ok) throw new Error(`CoinGecko ${res.status} for ${path}`);
+  if (!res.ok) throw Object.assign(new Error('CoinGecko request failed.'), {providerStatus:res.status});
   return res.json();
 }
 
@@ -84,7 +86,7 @@ async function poolSeries(poolAddress, address) {
   if (!poolAddress) return [];
   const j = await cg(
     `/onchain/networks/solana/pools/${encodeURIComponent(poolAddress)}/ohlcv/day?aggregate=1&limit=180&currency=usd&token=${encodeURIComponent(address)}`,
-  ).catch(() => null);
+  );
   const candles = j?.data?.attributes?.ohlcv_list || [];
   return candles
     .map(([t, , , , close]) => ({ t: t * 1000, price: close }))
@@ -122,15 +124,17 @@ async function topHolderPct(address) {
 // Fetch a token by Solana contract address or by CoinGecko coin id.
 // Returns a normalised object; `source` is 'coingecko' or 'demo'.
 export async function fetchToken(query, {snapshotOnly=false}={}) {
-  if (!hasApiKey) return demoToken(query);
+  if (!liveMarketEnabled && query === 'demo-longtail') return demoToken(query);
+  if (!liveMarketEnabled) throw Object.assign(new Error('Cannot conclude: CoinGecko is not configured for real tokens.'), {status:503});
   try {
     const isAddress = looksLikeSolanaAddress(query);
-    let coin = null;
+    let coin = null, coinError, onchainError;
     try {
       coin = isAddress
         ? await cg(`/coins/solana/contract/${encodeURIComponent(query)}`)
         : await cg(`/coins/${encodeURIComponent(query)}?localization=false&tickers=false&community_data=false&developer_data=false`);
     } catch (err) {
+      coinError=err;
       if (!isAddress) throw err; // unlisted address -> onchain-only path below
     }
 
@@ -138,21 +142,27 @@ export async function fetchToken(query, {snapshotOnly=false}={}) {
     if(!looksLikeSolanaAddress(address))throw Object.assign(new Error('That CoinGecko ID has no Solana mint.'),{status:422});
     const [onchain, holderPct] = address
       ? await Promise.all([
-          onchainToken(address,snapshotOnly).catch(() => null),
+          onchainToken(address,snapshotOnly).catch(err => { onchainError=err; return null; }),
           snapshotOnly ? null : topHolderPct(address),
         ])
       : [null, null];
 
-    if (!coin && !onchain) throw new Error('token not found on CoinGecko or onchain');
+    if (!coin && !onchain) {
+      if(coinError?.providerStatus===404 && onchainError?.providerStatus===404)
+        throw Object.assign(new Error('Cannot conclude: token not found in the CoinGecko listings and on-chain data consulted.'),{status:404});
+      throw new Error('CoinGecko data unavailable.');
+    }
 
-    let series = [], historySource = null;
+    let series = [], historySource = null, historyRequestFailed=false, historyResponseReceived=false;
     if (!snapshotOnly && coin?.id) {
-      const chart = await cg(`/coins/${encodeURIComponent(coin.id)}/market_chart?vs_currency=usd&days=180&interval=daily`).catch(()=>null);
+      const chart = await cg(`/coins/${encodeURIComponent(coin.id)}/market_chart?vs_currency=usd&days=180&interval=daily`).catch(()=>{historyRequestFailed=true;return null;});
+      if(chart)historyResponseReceived=true;
       series = (chart?.prices || []).map(([t, price]) => ({ t, price }));
       if(series.length>=2)historySource='CoinGecko daily market chart, USD';
     }
     if (!snapshotOnly && series.length<2 && onchain?.topPoolAddress) {
-      series = await poolSeries(onchain.topPoolAddress,address);
+      const recovered=await poolSeries(onchain.topPoolAddress,address).catch(()=>{historyRequestFailed=true;return null;});
+      if(recovered){historyResponseReceived=true;series=recovered;}
       if(series.length>=2)historySource='CoinGecko daily closes, single on-chain pool, USD';
     }
     const midnight=Math.floor(Date.now()/86400000)*86400000;
@@ -176,13 +186,14 @@ export async function fetchToken(query, {snapshotOnly=false}={}) {
         : onchain?.ageDays ?? null,
       priceChange24hPct: md.price_change_percentage_24h ?? onchain?.priceChange24hPct ?? null,
       historySource,
+      historyUnavailable: !historyResponseReceived && historyRequestFailed,
       ageBasis: genesis ? 'coin genesis date' : onchain?.ageDays!=null ? 'oldest returned pool (proxy)' : null,
       series,
     };
   } catch (err) {
     if(err.status)throw err;
-    // The fallback is explicitly labeled and will never enter a live watch baseline.
-    return { ...demoToken(query), fallbackReason: 'CoinGecko could not confirm this token or is temporarily unavailable.' };
+    if(err.providerStatus===404)throw Object.assign(new Error('Cannot conclude: token not found in CoinGecko.'),{status:404});
+    throw Object.assign(new Error('Cannot conclude: CoinGecko data is temporarily unavailable.'),{status:503});
   }
 }
 
