@@ -45,7 +45,7 @@ test('UI script submits the real HTTP flow and renders separate results and the 
   const both=$('analyze-result').innerHTML;
   assert.match(both,/No trade made/);assert.match($('analysis-details').innerHTML,/RISK CONTEXT.*Why this verdict/);assert.equal($('chart-section').open,false);
   assert.match(both,/Estimated sale proceeds now.*Amount you would have put in.*Estimated value at the last daily price/);
-  assert.match(both,/480 <small>USDC/);
+  assert.match(both,/480 <small>USDC/);assert.match(both,/96.0% of your money back/);assert.match(both,/No verified market price/);
   assert.match(both,/Nothing was sold.*USDC is a digital currency designed to track the US dollar/);
   assert.match(both,/US\$100 every 7 days/);
   assert.match(both,/For about [0-9.,]+ tokens/);assert.match(both,/2026-12-09 · 02:00 UTC/);assert.match(both,/Metis/);

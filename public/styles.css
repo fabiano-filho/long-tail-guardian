@@ -40,3 +40,15 @@ main{width:min(100% - 32px,700px)}
 .search-fields .examples{margin:0 0 14px;flex-wrap:wrap}.quote-explainer{font-size:.9rem;color:#e1eee4;max-width:50ch;margin:.55em 0}.quote-panel button.quiet{color:#f4f8ed;border-color:#c6ded0;background:transparent}.ledger-rule{display:block;font-size:.75rem;margin-top:.2em;font-weight:400}.receipt-note{max-width:60ch}
 
 .recovery{display:flex;flex-wrap:wrap;gap:8px;margin:.6em 0}.search-fields .examples button{min-height:44px}.limit .quiet{margin-top:4px}
+.tagline{font-size:.75rem;letter-spacing:.14em;font-weight:750;color:#28604d}
+.recover{padding:clamp(16px,4vw,32px);background:#edf6ec;color:#113e31;grid-column:1/-1}
+.recover h2{font-size:clamp(1.35rem,4vw,2rem);letter-spacing:-.035em;margin:0}
+.recover h3{margin:24px 0 8px}.recover p{margin:6px 0;line-height:1.45}
+.recover table{border-collapse:collapse;width:100%;font-size:clamp(.76rem,2.7vw,1rem);font-variant-numeric:tabular-nums}
+.recover th,.recover td{padding:10px 0;text-align:right;border-bottom:1px solid #cbdece}
+.recover th:first-child{text-align:left}.recover tbody tr:last-child{font-weight:750}
+.recover .sub{font-size:.8rem;color:#415c50}
+.bridge{margin-top:16px;font-size:.9rem}.bridge div{display:flex;justify-content:space-between;gap:8px;border-bottom:1px solid #cbdece;padding:8px 0}
+.bridge b{white-space:nowrap}.examples #example-bonk{background:#135741;color:white;border-color:#135741;width:100%;font-size:1rem;display:flex;justify-content:space-between;align-items:center;padding:16px}
+.examples .quiet{flex:1}.examples #example-bonk:hover{background:#103c2e}
+.exit-amount strong{overflow-wrap:anywhere}

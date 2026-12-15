@@ -176,6 +176,7 @@ export async function fetchToken(query, {snapshotOnly=false}={}) {
       name: coin?.name || onchain?.name || 'Unknown token',
       symbol: (coin?.symbol || onchain?.symbol || '').toUpperCase(),
       address: address || query,
+      priceUpdatedAt: md.current_price?.usd!=null ? (md.last_updated || coin?.last_updated || null) : null,
       priceUsd: md.current_price?.usd ?? onchain?.priceUsd ?? null,
       marketCapUsd: md.market_cap?.usd ?? onchain?.marketCapUsd ?? null,
       volume24hUsd: md.total_volume?.usd ?? onchain?.volume24hUsd ?? null,

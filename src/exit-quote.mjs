@@ -25,7 +25,7 @@ export function toRawUnits(units,decimals){
   return raw>0n&&raw<=MAX_U64?raw.toString():null;
 }
 
-export async function quoteExit({mint,units},{
+export async function quoteExit({mint,units,compare=false},{
   request=fetch,
   key=process.env.JUPITER_API_KEY,
   allowPublic=process.env.GUARDIAN_PUBLIC_APIS==='1',
@@ -41,22 +41,36 @@ export async function quoteExit({mint,units},{
     const decimals=(await sol.json())?.result?.value?.decimals;
     const input=toRawUnits(units,decimals);
     if(!sol.ok||!input)return unavailable('Could not verify a valid amount in the mint’s smallest units.');
-    const url=new URL('https://api.jup.ag/swap/v1/quote');
-    url.search=new URLSearchParams({inputMint:mint,outputMint:USDC,amount:input,swapMode:'ExactIn',slippageBps:'50'});
-    const response=await request(url.href,{headers:{accept:'application/json',...(key?{'x-api-key':key}:{})},signal:AbortSignal.timeout(5000),redirect:'error'});
-    const body=await response.json();
-    const checkedAt=now().toISOString();
-    const context={coverage,checkedAt,quantity:formatRaw(input,decimals)};
-    if(!response.ok){
-      if(response.status===400&&['NO_ROUTES_FOUND','COULD_NOT_FIND_ANY_ROUTE'].includes(body.errorCode))
-        return {status:'no-route',reason:'No quote found in the routes consulted.',...context};
-      return {...unavailable('Exit quote provider is unavailable or rejected this request.'),...context};
+    async function forAmount(input){
+      if(input==='0')return unavailable('Below the smallest token unit.');
+      try{
+        const url=new URL('https://api.jup.ag/swap/v1/quote');
+        url.search=new URLSearchParams({inputMint:mint,outputMint:USDC,amount:input,swapMode:'ExactIn',slippageBps:'50'});
+        const response=await request(url.href,{headers:{accept:'application/json',...(key?{'x-api-key':key}:{})},signal:AbortSignal.timeout(5000),redirect:'error'});
+        const body=await response.json();
+        const checkedAt=now().toISOString();
+        const context={coverage,checkedAt,quantity:formatRaw(input,decimals)};
+        if(!response.ok){
+          if(response.status===400&&['NO_ROUTES_FOUND','COULD_NOT_FIND_ANY_ROUTE'].includes(body.errorCode))
+            return {status:'no-route',reason:'No quote found in the routes consulted.',...context};
+          return {...unavailable('Exit quote provider is unavailable or rejected this request.'),...context};
+        }
+        if(body.inputMint!==mint||body.outputMint!==USDC||body.inAmount!==input||body.swapMode!=='ExactIn'||
+          !Array.isArray(body.routePlan)||!body.routePlan.length||typeof body.outAmount!=='string'||
+          !RAW.test(body.outAmount)||BigInt(body.outAmount)<=0n||BigInt(body.outAmount)>MAX_U64)
+          return {...unavailable('Exit quote could not be verified for this exact amount.'),...context};
+        return {status:'quoted',...context,estimatedUsdc:formatRaw(body.outAmount,6)};
+      }catch{
+        return unavailable('Exit quote provider is temporarily unavailable.');
+      }
     }
-    if(body.inputMint!==mint||body.outputMint!==USDC||body.inAmount!==input||body.swapMode!=='ExactIn'||
-      !Array.isArray(body.routePlan)||!body.routePlan.length||typeof body.outAmount!=='string'||
-      !RAW.test(body.outAmount)||BigInt(body.outAmount)<=0n||BigInt(body.outAmount)>MAX_U64)
-      return {...unavailable('Exit quote could not be verified for this exact amount.'),...context};
-    return {status:'quoted',...context,estimatedUsdc:formatRaw(body.outAmount,6)};
+    const full=await forAmount(input);
+    if(!compare||full.status!=='quoted')return full;
+    const fractions=await Promise.all([25,50,75].map(async percent=>{
+      const raw=BigInt(input)*BigInt(percent)/100n;
+      return {percent,...await forAmount(raw.toString())};
+    }));
+    return {...full,fractions};
   }catch{
     return unavailable('Exit quote provider is temporarily unavailable.');
   }

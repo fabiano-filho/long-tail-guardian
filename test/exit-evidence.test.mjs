@@ -100,3 +100,19 @@ test('read-only runtime removes watch reads and writes and disables the reported
   assert.equal((await req('/api/watch')).status,404);
   assert.equal((await req('/api/watch/check')).status,404);
 });
+
+test('separate exact-size quotes floor atomic units and preserve full quote on partial failure',async()=>{
+  const inputs=[];
+  const request=async url=>{
+    if(!url.includes('jup.ag'))return Response.json({result:{value:{decimals:2}}});
+    const inAmount=new URL(url).searchParams.get('amount');
+    inputs.push(inAmount);
+    if(inAmount==='50')throw new Error('offline');
+    return Response.json({inputMint:mint,outputMint:usdc,inAmount,swapMode:'ExactIn',routePlan:[{}],outAmount:'1250000'});
+  };
+  const out=await quoteExit({mint,units:'1.01',compare:true},{request,allowPublic:true,now});
+  assert.deepEqual(inputs,['101','25','50','75']);
+  assert.equal(out.estimatedUsdc,'1.25');
+  assert.deepEqual(out.fractions.map(r=>r.status),['quoted','unavailable','quoted']);
+  assert.equal(out.fractions[1].estimatedUsdc,undefined);
+});

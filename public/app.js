@@ -37,11 +37,37 @@ function verdict(t){
       return '<li><span class="signal '+band+'">'+(r.points>=20?'Strong signal':r.points?'Caution':'Context')+'</span><span>'+esc(r.message)+'</span><strong>+'+esc(r.points)+'</strong></li>';
     }).join('')+'</ul><div class="stats">'+stat('Price',usd(t.priceUsd,true))+stat('Market cap / valuation',marketUsd(t.marketCapUsd))+stat('DEX liquidity',marketUsd(t.liquidityUsd))+stat('24h volume',marketUsd(t.volume24hUsd))+'</div><p class="sub">A dash means the data source did not return a value. Valuation may use the fully diluted value if market cap is missing.</p></section>';
 }
+
+function recoveryReport(d){
+  const q=d.exit;
+  if(d.source==='demo'||q.status!=='quoted'||d.quoteSizeBasis==='user-entered'||!(d.totalInvested>0))return '';
+  const proceeds=Number(q.estimatedUsdc),delta=proceeds-d.totalInvested;
+  const pct=100*proceeds/d.totalInvested;
+  const spot=d.assessment?.priceUsd,stamp=d.assessment?.priceUpdatedAt;
+  const fresh=Number.isFinite(spot)&&spot>0&&Math.abs(Date.parse(stamp)-Date.parse(q.checkedAt))<=300000;
+  const marked=Number(q.quantity)*spot;
+  const signed=n=>(n>0?'+':'')+usd(n);
+  const breakdown=fresh?'<div class="bridge"><div>Market change since purchases <b>'+signed(marked-d.totalInvested)+'</b></div><div>Quote vs. market <b>'+signed(proceeds-marked)+'</b></div></div>':'';
+  const rows=[...(q.fractions||[]),{...q,percent:100}];
+  const diff=Math.round(delta*100);
+  const caption=diff===0?'Even with your contributions to the cent':usd(Math.abs(delta))+(diff<0?' short of':' above')+' your contributions';
+  const equivalent=proceeds*d.buyCount/d.totalInvested;
+  return '<section class="recover"><h2>'+pct.toFixed(1)+'% of your money back</h2>'+
+    '<p>'+caption+' · About '+equivalent.toFixed(1)+' weekly payments out of '+esc(d.buyCount)+'</p>'+
+    '<p class="sub">Assumes 1 USDC ≈ $1. Estimates exclude network fees and taxes.</p>'+
+    breakdown+(rows.length>1?'<h3>What if you sold less?</h3><table><thead><tr><th>Sell</th>'+
+      (fresh?'<th>Market (USD)</th>':'')+'<th>Quote (USDC)</th></tr></thead><tbody>'+
+      rows.map(r=>'<tr><th scope="row">'+esc(r.percent)+'%</th>'+
+        (fresh?'<td>'+usd(Number(r.quantity)*spot)+'</td>':'')+
+        '<td>'+(r.status==='quoted'?Number(r.estimatedUsdc).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:6}):'Unavailable')+'</td></tr>').join('')+
+      '</tbody></table><p class="sub">Each row is a separate Jupiter estimate. Do not add them together.</p>':'')+
+    (fresh?'<p class="sub">CoinGecko market price updated '+esc(new Date(stamp).toISOString().slice(11,19))+' UTC. Differences can reflect timing, fees and liquidity.</p>':'<p class="sub">No verified market price within five minutes of this quote.</p>')+'</section>';
+}
 function comparison(d){
   if(d.historyStatus!=='available')return limit(d.historyStatus==='unavailable'?'Historical data is unavailable':'Not enough price history',d.historyIssue||'We cannot simulate recurring purchases for this token.',d.source==='demo'?'':sampleAction);
   const q=d.exit;
   const sample=d.source==='demo';
-  const quote=sample?'<strong>'+usd(d.finalValue)+'</strong>':q.status==='quoted' ? '<strong>'+esc(q.estimatedUsdc)+' <small>USDC</small></strong>' :
+  const quote=sample?'<strong>'+usd(d.finalValue)+'</strong>':q.status==='quoted' ? '<strong>'+esc(Number(q.estimatedUsdc).toLocaleString('en-US',{maximumFractionDigits:6}))+' <small>USDC</small></strong>' :
     '<p class="quote-limit">'+esc(q.status==='no-route'?'No quote found on the routes we checked':'We couldn’t get a quote right now')+'</p>';
   const rawUnits=Number(q.quantity??d.units);
   const quantity=new Intl.NumberFormat('en-US',{maximumFractionDigits:rawUnits<1?6:2}).format(rawUnits);
@@ -52,8 +78,8 @@ function comparison(d){
       '<p class="quote-explainer">This doesn’t mean the token can’t be sold.</p><div class="recovery"><button id="retry-quote" class="quiet" type="button">Try again</button>'+sampleAction+'</div><p id="retry-note" class="quote-meta" role="status"></p>')+
     (sample?'':'<p class="receipt-size">For '+esc(shownQuantity)+' '+esc(d.token.symbol||'tokens')+'</p>')+
     (q.checkedAt?'<p class="quote-meta">'+esc(q.checkedAt.slice(0,10)+' · '+q.checkedAt.slice(11,16)+' UTC')+' <span aria-hidden="true">/</span> Jupiter Metis</p>':'')+'</div>'+
-    '<dl class="ledger"><div><dt>Amount you would have put in <small class="ledger-rule">US$100 every 7 days</small></dt><dd>'+usd(d.totalInvested)+'</dd></div>'+
-    (sample?'':'<div><dt>Estimated value at the last daily price</dt><dd>'+usd(d.finalValue)+'</dd></div>')+'</dl>'+
+    recoveryReport(d)+'<dl class="ledger"><div><dt>Amount you would have put in <small class="ledger-rule">US$100 every 7 days · '+esc(d.buyCount)+' buys<br>'+dt(d.start)+' to '+dt(d.end)+' UTC</small></dt><dd>'+usd(d.totalInvested)+'</dd></div>'+
+    (sample?'':'<div><dt>Estimated value at the last daily price<small class="ledger-rule">'+dt(d.end)+' UTC</small></dt><dd>'+usd(d.finalValue)+'</dd></div>')+'</dl>'+
     (sample?'':'<p class="receipt-note">Daily-price value is theoretical. The quote covers only routes checked.</p>')+'</section>';
 
 }
@@ -97,7 +123,7 @@ async function analyze({retry=false}={}){
   button.disabled=true;button.textContent='Analyzing…';result.setAttribute('aria-busy','true');
   if(!retry){$('trend').hidden=true;$('chart-section').hidden=true;$('chart-section').open=false;$('analysis-details').innerHTML='';lastCurve=null;activeMint=null;$('watch-use').hidden=true;}
   setStatus('Checking the token and available exit routes.');
-  if(!retry)result.innerHTML='<div class="card skeleton" aria-hidden="true"><span></span><span></span><span></span></div>';
+  if(!retry)result.innerHTML='<p role="status">Checking prices and Solana routes…</p><div class="card skeleton" aria-hidden="true"><span></span><span></span><span></span></div>';
   try{
     const d=await api('/api/analyze?'+new URLSearchParams({q}));
     if(retry&&d.historyStatus!=='available')throw new Error('Retry did not return a complete result.');

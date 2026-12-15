@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="description" content="Understand the risk behind Solana's long tail.">
+<meta name="description" content="See how much of your weekly contributions a Solana sale could recover.">
 <title>Long Tail Guardian</title>
 <link rel="stylesheet" href="/styles.css">
 <script src="/app.js" defer></script>
@@ -13,11 +13,12 @@
 <header class="topbar"><div class="brand">Long Tail Guardian</div><p id="connection" class="sr-only" role="status">Checking source…</p></header>
 <section id="intro" class="hero">
 
-<h1>How much could you get if you sold this token?</h1>
-<p class="intro">Start with an example or check a real token. No wallet or trade required.</p>
+<p class="tagline">SOLANA &nbsp; / &nbsp; WEEKLY BUY SIMULATOR</p>
+<h1>If you put in $100 a week, how much could you get back?</h1>
+<p class="intro">Start with BONK, a Solana token. We simulate up to six months of weekly buys and check a sale price today. No wallet needed.</p>
 </section>
 <details id="search" class="search-card" open><summary id="search-summary" hidden>Check another token</summary><div class="search-fields">
-<div class="examples"><button id="example-demo" type="button">Try sample data</button><button id="example-bonk" type="button" class="quiet">Try with BONK</button><button id="example-boden" type="button" class="quiet">Try with BODEN</button></div>
+<div class="examples"><button id="example-bonk" type="button">Try with BONK <span aria-hidden="true">→</span></button><button id="example-boden" type="button" class="quiet">Try with BODEN</button><button id="example-demo" type="button" class="quiet">Try sample data</button></div>
 <form id="analyze-form"><label class="token">Or use your own token address<input id="analyze-q" placeholder="Paste a Solana token address" required maxlength="80" spellcheck="false" autocomplete="off" aria-describedby="input-error"></label><button id="analyze-button" class="quiet">Check this token</button></form>
 <p id="input-error" class="error" role="alert" hidden></p>
 </div></details>
@@ -28,7 +29,7 @@
 <div class="legend"><span>Position value</span><span>Contributions</span></div>
 <canvas id="dca-chart" width="840" height="166" aria-label="Historical position value and total contributions over time, both in USD" role="img"></canvas>
 </section>
-<details id="chart-section" class="disclosure" hidden><summary>Method and risk details</summary><div id="analysis-details"></div></details>
+<details id="chart-section" class="disclosure" hidden><summary>Method and risk details</summary><h2>How much could you get if you sold this token?</h2><p>The estimate uses the tokens accumulated by the simulation. No trade is submitted.</p><div id="analysis-details"></div></details>
 <section id="watch" class="card" hidden>
 <p class="eyebrow">OPTIONAL / MONITOR</p><h2>Watch agent</h2>
 <p>Save up to ten tokens. Compare new observations for liquidity drops, volume changes and large moves. Nothing is traded.</p>
@@ -36,7 +37,7 @@
 <form id="watch-form"><label class="token">Solana mint or CoinGecko ID<input id="watch-q" placeholder="bonk" required maxlength="80" spellcheck="false" autocomplete="off"></label><button>Add token</button><button id="watch-use" type="button" class="quiet" hidden>Use analyzed token</button><button id="watch-check" type="button" class="quiet">Check now</button></form>
 <p id="watch-status" role="status"></p><div id="watch-result" aria-live="polite"></div>
 </section>
-<footer>Market data: <a href="https://www.coingecko.com/en/api">CoinGecko API</a>. Token-account concentration: Solana RPC when available. Educational only; not investment advice.</footer>
+<footer>Data provided by <a href="https://www.coingecko.com/en/api">CoinGecko</a>. Token-account concentration: Solana RPC when available. Educational only; not investment advice.</footer>
 </main>
 </body>
 </html>

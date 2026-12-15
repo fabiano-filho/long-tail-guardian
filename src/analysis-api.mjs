@@ -19,7 +19,7 @@ export function makeReadApi({lookup,exitQuote,analyse,confirmedLookup,demoToken,
    const units=requested||result?.units;
    const exit=t.source==='demo'
      ? {status:'unavailable',reason:'Demo data cannot produce a real exit quote.'}
-     : units ? await exitQuote({mint:t.address,units}).catch(()=>({status:'unavailable',reason:'Exit quote temporarily unavailable.'}))
+     : units ? await exitQuote({mint:t.address,units,compare:!requested && kind==="analyze"}).catch(()=>({status:'unavailable',reason:'Exit quote temporarily unavailable.'}))
              : {status:'unavailable',reason:'Enter a token quantity to request a quote without a simulated position.'};
    return {...info,...(kind==='analyze'?{assessment:analyse(t)}:{}),...result,historyStatus:result?'available':t.historyUnavailable?'unavailable':'insufficient-history',historyIssue,exit,
      quoteSizeBasis:requested?'user-entered':result?'simulated-position':null};

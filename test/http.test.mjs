@@ -5,7 +5,7 @@ import {demoToken} from '../src/demo.mjs';
 import {WatchStore} from '../src/watch.mjs';
 
 async function start(t,{live=false,lookup=async q=>demoToken(q)}={}){
-  const server=createApp({live,lookup,watch:new WatchStore()});
+  const server=createApp({live,lookup,readOnly:false,watch:new WatchStore()});
   await new Promise((r,j)=>server.listen(0,'127.0.0.1',r).once('error',j));
   t.after(()=>new Promise(resolve=>server.close(resolve)));
   const base='http://127.0.0.1:'+server.address().port;
