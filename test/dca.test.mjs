@@ -40,3 +40,10 @@ test('rejects invalid input', () => {
   assert.throws(() => simulateDca(series([10]), {}));
   assert.throws(() => simulateDca(series([10, 10]), { amountPerBuy: 0 }));
 });
+
+test('monthly buys clamp February and return to the original day in March',()=>{
+  const points=Array.from({length:65},(_,i)=>({t:Date.UTC(2024,0,31)+i*day,price:2}));
+  const r=simulateDca(points,{monthly:true,amountPerBuy:12.34});
+  assert.deepEqual(r.buys.map(b=>new Date(b.t).toISOString().slice(0,10)),['2024-01-31','2024-02-29','2024-03-31']);
+  assert.equal(r.totalInvested,37.02);
+});

@@ -52,3 +52,15 @@ main{width:min(100% - 32px,700px)}
 .bridge b{white-space:nowrap}.examples #example-bonk{background:#135741;color:white;border-color:#135741;width:100%;font-size:1rem;display:flex;justify-content:space-between;align-items:center;padding:16px}
 .examples .quiet{flex:1}.examples #example-bonk:hover{background:#103c2e}
 .exit-amount strong{overflow-wrap:anywhere}
+#controls{border:0;padding:0;margin:0 0 18px;min-width:0}#controls legend{font-weight:bold;margin-bottom:10px}
+.plan{display:grid;grid-template-columns:1fr 1.1fr 1.1fr;gap:8px}.plan label{font-size:.78rem;min-width:0}
+.plan input,.plan select{display:block;box-sizing:border-box;font:inherit;font-size:1rem;background:white;color:#143d32;border:1px solid #a1b5a7;border-radius:8px;width:100%;padding:9px 4px;margin-top:5px;min-height:44px}
+.presets,.jumps{display:flex;gap:6px;margin-top:9px;flex-wrap:wrap}
+.presets button,.jumps button{font-size:.84rem;min-height:38px;padding:6px 12px}
+.principal{padding:0 0 14px;border-bottom:1px solid #bccfc2;overflow-wrap:anywhere}
+.principal progress,#timeline{width:100%;accent-color:#146049}#timeline{height:32px;margin:0;cursor:pointer}
+#dca-chart{touch-action:pan-y;cursor:crosshair}#snapshot{background:#e4eee5;padding:16px;border-radius:12px;line-height:1.6;font-variant-numeric:tabular-nums}
+#snapshot strong{color:#12513e}#download-card{background:#135741;color:white}#card-status:empty{display:none}
+@media(max-width:365px){.plan{grid-template-columns:1fr 1fr}.plan label:first-child{grid-column:1/-1}}
+
+.history-link{display:inline-block;color:#10583e;font-weight:650;padding:14px 0 0;font-size:.94rem}#trend{scroll-margin-top:16px}.recover{overflow-wrap:anywhere}

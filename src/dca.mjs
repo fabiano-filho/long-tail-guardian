@@ -8,7 +8,7 @@
 // series: [{ t: epochMs, price }] sorted ascending.
 // options: { amountPerBuy, intervalDays }
 
-export function simulateDca(series, { amountPerBuy = 100, intervalDays = 7 } = {}) {
+export function simulateDca(series, { amountPerBuy = 100, intervalDays = 7, monthly = false } = {}) {
   const byDay = new Map();
   for(const p of [...series].sort((a,b)=>a.t-b.t)) if(Number.isFinite(p.t)&&Number.isFinite(p.price)&&p.price>0){const t=Math.floor(p.t/86400000)*86400000;byDay.set(t,{t,price:p.price});}
   const points = [...byDay.values()];
@@ -31,7 +31,13 @@ export function simulateDca(series, { amountPerBuy = 100, intervalDays = 7 } = {
       units += bought;
       invested += amountPerBuy;
       buys.push({ t: p.t, price: p.price, amount: amountPerBuy, units: bought });
-      nextBuyAt = p.t + intervalMs;
+      if(monthly){
+        const first=new Date(points[0].t);
+        const month=first.getUTCMonth()+buys.length;
+        const year=first.getUTCFullYear();
+        const end=new Date(Date.UTC(year,month+1,0)).getUTCDate();
+        nextBuyAt=Date.UTC(year,month,Math.min(first.getUTCDate(),end));
+      }else nextBuyAt = p.t + intervalMs;
     }
     if (invested > 0) {
       curve.push({ t: p.t, price: p.price, invested, value: units * p.price });
