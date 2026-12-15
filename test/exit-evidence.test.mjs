@@ -116,3 +116,38 @@ test('separate exact-size quotes floor atomic units and preserve full quote on p
   assert.deepEqual(out.fractions.map(r=>r.status),['quoted','unavailable','quoted']);
   assert.equal(out.fractions[1].estimatedUsdc,undefined);
 });
+
+function recoveryFixture(rejectProbe=false){
+  return async url=>{
+    if(!url.includes('jup.ag'))return Response.json({result:{value:{decimals:2}}});
+    const inAmount=new URL(url).searchParams.get('amount');
+    if(rejectProbe&&inAmount==='6000')throw new Error('provider unavailable');
+    return Response.json({inputMint:mint,outputMint:usdc,inAmount,swapMode:'ExactIn',routePlan:[{}],outAmount:String(BigInt(inAmount)*20000n)});
+  };
+}
+test('recovery only uses a verified Jupiter quote and conserves token units',async()=>{
+  const q=await quoteExit({mint,units:'100',compare:true,target:120},{request:recoveryFixture(),allowPublic:true,now});
+  assert.deepEqual(q.recovery,{quantity:'60',remaining:'40',percent:60,estimatedUsdc:'120',checkedAt:now().toISOString()});
+});
+test('failed recovery probe falls back to the smallest verified covering quote',async()=>{
+  const q=await quoteExit({mint,units:'100',compare:true,target:120},{request:recoveryFixture(true),allowPublic:true,now});
+  assert.equal(q.recovery.quantity,'75');
+  assert.equal(q.recovery.estimatedUsdc,'150');
+  assert.equal(q.estimatedUsdc,'200');
+});
+test('no partial recovery claim for a loss, exact break-even needs the whole position',async()=>{
+  for(const target of [200,201]){
+    const q=await quoteExit({mint,units:'100',compare:true,target},{request:recoveryFixture(),allowPublic:true,now});
+    if(target===201)assert.equal(q.recovery,undefined);
+    else assert.equal(q.recovery.remaining,'0');
+  }
+});
+test('API applies requested history, cadence and cents, rejecting invalid inputs',async t=>{
+  const call=await start(t,{readOnly:true});
+  const base='/api/analyze?q=demo-longtail';
+  const d=await (await call(base+'&amount=12.34&intervalDays=1&period=30')).json();
+  assert.equal(d.buyCount,30);assert.equal(d.totalInvested,370.2);
+  assert.equal(d.curve.length,30);assert.equal(d.exit.status,'unavailable');
+  for(const query of ['amount=0.001','period=5','intervalDays=1.2','amount=Infinity'])
+    assert.equal((await call(base+'&'+query)).status,400);
+});

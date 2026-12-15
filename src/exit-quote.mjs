@@ -25,7 +25,7 @@ export function toRawUnits(units,decimals){
   return raw>0n&&raw<=MAX_U64?raw.toString():null;
 }
 
-export async function quoteExit({mint,units,compare=false},{
+export async function quoteExit({mint,units,compare=false,target},{
   request=fetch,
   key=process.env.JUPITER_API_KEY,
   allowPublic=process.env.GUARDIAN_PUBLIC_APIS==='1',
@@ -70,7 +70,33 @@ export async function quoteExit({mint,units,compare=false},{
       const raw=BigInt(input)*BigInt(percent)/100n;
       return {percent,...await forAmount(raw.toString())};
     }));
-    return {...full,fractions};
+    const result={...full,fractions};
+    if(!(target>0)||Number(full.estimatedUsdc)<target)return result;
+    // Probe near break-even, keeping only independently verified quotes.
+    const total=BigInt(input);
+    const goal=BigInt(Math.round(target*100))*10000n;
+    let best=full, size=total;
+    for(const row of fractions){
+      if(row.status==='quoted'&&Number(row.estimatedUsdc)>=target){
+        best=row;
+        size=total*BigInt(row.percent)/100n;
+        break;
+      }
+    }
+    let low=0n;
+    for(let attempt=0;attempt<2;attempt++){
+      const output=BigInt(toRawUnits(best.estimatedUsdc,6));
+      let probe=(size*goal+output-1n)/output;
+      if(probe<=low)probe=(low+size)/2n;
+      if(probe<=low||probe>=size)break;
+      const quote=await forAmount(String(probe));
+      if(quote.status!=='quoted')break;
+      if(BigInt(toRawUnits(quote.estimatedUsdc,6))>=goal){best=quote;size=probe;}
+      else low=probe;
+    }
+    result.recovery={quantity:best.quantity,remaining:formatRaw(String(total-size),decimals),
+      percent:Number(size*10000n/total)/100,estimatedUsdc:best.estimatedUsdc,checkedAt:best.checkedAt};
+    return result;
   }catch{
     return unavailable('Exit quote provider is temporarily unavailable.');
   }
