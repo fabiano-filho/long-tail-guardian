@@ -5,3 +5,4 @@
 /node_modules/
 *.log
 /PRD-Long-Tail-Guardian.md
+/.netlify/

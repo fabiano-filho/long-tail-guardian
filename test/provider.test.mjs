@@ -29,3 +29,12 @@ test('on-chain-only quote token uses its own price series and never leaks the AP
   assert.ok(calls.filter(c=>c.url.includes('solana.com')).every(c=>!c.opts.headers['x-cg-pro-api-key']));
   assert.ok(!JSON.stringify(token).includes('fixture-key'));
 });
+
+test('live CoinGecko failure returns unavailable rather than a synthetic token',async t=>{
+  const previous=process.env.COINGECKO_API_KEY;
+  process.env.COINGECKO_API_KEY='fixture-key-not-real';
+  t.after(()=>previous===undefined?delete process.env.COINGECKO_API_KEY:(process.env.COINGECKO_API_KEY=previous));
+  t.mock.method(globalThis,'fetch',async()=>new Response(null,{status:503}));
+  const {fetchToken}=await import('../src/coingecko.mjs?unavailable-test');
+  await assert.rejects(fetchToken('DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263'),{status:503,message:/temporarily unavailable/});
+});

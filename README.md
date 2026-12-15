@@ -1,36 +1,44 @@
 # Long Tail Guardian
 
-A risk lens, historical simulator and watch agent for Solana's long-tail tokens. Built for the [CoinGecko × Superteam Long Tail hackathon](https://superteam.fun/earn/hackathon/long-tail). It never connects to a wallet or places a trade.
+**If you put in $100 a week, how much could you get back today?**
+
+[Open the live app](https://review--long-tail-guardian-preview.netlify.app) · [Consumer Apps track](https://superteam.fun/earn/listing/long-tail-consumer-apps-with-coingecko-data)
+
+Choose **Try with BONK**. Guardian reconstructs weekly purchases and asks Jupiter for the proceeds of selling that exact position. Read the result in weekly payments recovered, then compare smaller sales. No wallet, signing, orders or transfers.
 
 ## Run locally
 
-Requirements: Node.js 22+ and npm. No third-party dependencies.
+Node.js 22+ and npm. No dependencies to install.
 
-```sh
-npm start
+~~~sh
+git clone https://github.com/fabiano-filho/long-tail-guardian.git
+cd long-tail-guardian
 npm test
-```
+npm start
+~~~
 
-Open http://127.0.0.1:3000. With no key, the app uses clearly labeled, deterministic demo data. For live data, copy `.env.example` to `.env` and set `COINGECKO_API_KEY` locally. The default targets the Pro API; for a CoinGecko Demo API key, also set `COINGECKO_DEMO_KEY=1` (some history endpoints may be unavailable). Keep `.env` out of Git, screenshots, and videos.
+Open http://127.0.0.1:3000. **Try sample data** runs without credentials. The fictional example shows a historical value only. It never fabricates a Jupiter quote.
 
-1. **Risk check:** enter a Solana mint or a lowercase CoinGecko ID such as `bonk`. Read the reasons, not just the color. Missing observations raise the heuristic risk score. A green result is not proof of safety. An observed pool's age is a proxy, not proof of mint age. The largest Solana token account may be an exchange, pool or other custody account; unavailable concentration is not zero.
-2. **DCA:** choose a dollar amount and whole calendar-day interval. Purchases occur at available daily observations from the first through the last date; a series with gaps is rejected rather than fabricated. Compare final value, minimum portfolio value, worst unrealized dollar loss, and the drawdown after removing the effect of deposits. The one-time-buy comparison uses the same total cash on day one. USD, no fees/slippage/taxes, not a return forecast.
-3. **Watch agent:** add a token, then choose **Check now**. It checks liquidity drops, volume spikes/collapses and price moves. By default checks are manual; `WATCH_INTERVAL_MINUTES=15` enables background checks while the server is running (5–1440 minutes). Recent alerts and observations persist to the local JSON file. No Telegram integration or promise of continuous operation.
+For live data copy .env.example to .env, enter your CoinGecko Analyst key as COINGECKO_API_KEY and restart. Keep GUARDIAN_READ_ONLY=1. GUARDIAN_PUBLIC_APIS=1 permits keyless Jupiter requests subject to limits. Set JUPITER_API_KEY for authenticated access. For a CoinGecko Demo key set COINGECKO_DEMO_KEY=1. Keep all keys on the server. The Netlify function exposes only GET /api/status and GET /api/analyze.
 
-## What CoinGecko powers
+## How CoinGecko API is used
 
-| Feature | Server-side data |
-|---|---|
-| Resolve a Solana mint or a CoinGecko ID | `/coins/solana/contract/{mint}`, `/coins/{id}` |
-| Liquidity and on-chain market snapshot | `/onchain/networks/solana/tokens/{mint}` |
-| Historical volatility and DCA for listed tokens | `/coins/{id}/market_chart` in USD |
-| Observed pool age and history for unlisted mints | `/onchain/networks/solana/tokens/{mint}/pools` and `/onchain/networks/solana/pools/{pool}/ohlcv/day`, requesting the correct token side in USD |
-| Largest token account share | Separate Solana RPC call, when available; not a market data source |
+CoinGecko resolves the token, supplies the USD snapshot and daily market chart, and provides pool data. For unlisted tokens the fallback uses a single observed pool’s daily OHLCV. We use up to 180 days before today UTC, reject gaps and show actual dates and purchase count. Each week $100 divided by the daily price adds tokens to the position. The chart ends at the last completed observation.
 
-If CoinGecko cannot resolve a live query, risk or simulation may return a labeled demo, not a made-up real result. Watch checks never replace a real snapshot with a demo. OHLCV fallback reflects one observed pool, not all venues. The current UTC day's partial observation is excluded from historical calculations.
+## How Solana is used
 
-## Operator notes
+Solana RPC verifies mint decimals. Guardian rounds down to whole atomic units and checks the input mint, amount, output mint and route of each exact-input Jupiter Metis quote to Solana USDC. Partial sales are independent alternatives. Missing quotes stay unavailable. The app never builds a transaction.
 
-The app binds to loopback by default; the watchlist is single-user and not protected by logins. Do not expose it publicly without authentication, rate limits, and per-user storage. Use a persistent data volume for a managed single-user deployment. Keep the CoinGecko key server-side. Automated checks contact CoinGecko and consume API quota. No coins or payment credentials are needed.
+## Reading the receipt
 
-See [the recording checklist and draft submissions](docs/hackathon.md) for the remaining hackathon work.
+- Recovery = quoted USDC divided by simulated contributions, assuming 1 USDC ≈ $1. One weekly payment represents $100.
+- Market change = current CoinGecko value of the quoted units minus contributions. Quote difference = Jupiter proceeds minus that market value. We show the comparison only with a CoinGecko timestamp within five minutes of the quote. Timing, venue prices, fees and liquidity can all matter.
+- No network fees, purchase costs or taxes are modeled. Quotes can expire. Risk signals are heuristic. Educational use only.
+
+## December build
+
+During Long Tail we built the recurring purchase simulation, mobile recovery receipt, size comparison and read-only Netlify endpoint. The earlier watchlist is disabled on the hosted version.
+
+<img src="docs/screens/start.png" width="300" alt="Choose a Solana token"> <img src="docs/screens/bonk.png" width="300" alt="Historical BONK demo capture with independent Jupiter quotes">
+
+[Desktop result](docs/screens/desktop.png) · [Fictional sample](docs/screens/sample.png) · [Demo guide](docs/hackathon.md)
