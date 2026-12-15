@@ -6,6 +6,8 @@ import {fetchToken,liveMarketEnabled,snapshotOf} from './src/coingecko.mjs';
 import {scoreRisk,volatilityFromSeries} from './src/risk.mjs';
 import {simulateDca} from './src/dca.mjs';
 import {quoteExit} from './src/exit-quote.mjs';
+import {demoToken} from './src/demo.mjs';
+import {makeReadApi} from './src/analysis-api.mjs';
 import {WatchStore} from './src/watch.mjs';
 
 const dir=fileURLToPath(new URL('.',import.meta.url));
@@ -51,6 +53,7 @@ export function createApp({lookup=fetchToken,exitQuote=quoteExit,watch=new Watch
     if(!live && q!=='demo-longtail' && t.source==='demo')throw error(503,'Cannot conclude: CoinGecko is not configured for real tokens.');
     return t;
   };
+  const read=makeReadApi({exitQuote,analyse,confirmedLookup,demoToken,simulateDca});
   const visible=()=>watch.list().filter(i=>i.lastSnapshot?.source===mode);
   const compare=async()=>{
     if(run)return run;
@@ -82,25 +85,7 @@ export function createApp({lookup=fetchToken,exitQuote=quoteExit,watch=new Watch
       if(path==='/api/status'&&method==='GET') return json(res,200,{demo:!live,readOnly,watchIntervalMinutes:readOnly?0:interval});
       if(path==='/api/token'&&method==='GET') return json(res,200,analyse(await confirmedLookup(query(u.searchParams.get('q')))));
       if(['/api/dca','/api/analyze'].includes(path)&&method==='GET'){
-        const q=query(u.searchParams.get('q'));
-        const amount=Number(u.searchParams.get('amount')??100),days=Number(u.searchParams.get('intervalDays')??7);
-        if(!Number.isFinite(amount)||amount<=0||amount>10000000||!Number.isInteger(days)||days<1||days>180)
-          throw error(400,'Use a positive USD amount and a whole interval of 1–180 days.');
-        const requested=u.searchParams.get('exitUnits');
-        if(requested && (!/^\d{1,20}(?:\.\d{1,18})?$/.test(requested)||Number(requested)<=0))
-          throw error(400,'Use a positive token quantity for the exit quote.');
-        const t=await confirmedLookup(q);
-        const info={source:t.source,historySource:t.historySource,token:{name:t.name,symbol:t.symbol,address:t.address}};
-        let result,historyIssue;
-        try{result=simulateDca(t.series,{amountPerBuy:amount,intervalDays:days});}
-        catch(e){historyIssue=t.historyUnavailable?'Historical price service is temporarily unavailable.':e.message;}
-        const units=requested||result?.units;
-        const exit=t.source==='demo'
-          ? {status:'unavailable',reason:'Demo data cannot produce a real exit quote.'}
-          : units ? await exitQuote({mint:t.address,units}).catch(()=>({status:'unavailable',reason:'Exit quote temporarily unavailable.'}))
-                  : {status:'unavailable',reason:'Enter a token quantity to request a quote without a simulated position.'};
-        return json(res,200,{...info,...(path==='/api/analyze'?{assessment:analyse(t)}:{}),...result,historyStatus:result?'available':t.historyUnavailable?'unavailable':'insufficient-history',historyIssue,exit,
-          quoteSizeBasis:requested?'user-entered':result?'simulated-position':null});
+        return json(res,200,await read(u,path==='/api/analyze'?'analyze':'dca'));
       }
       if(readOnly&&['/api/watch','/api/watch/check'].includes(path))return json(res,404,{error:'Watchlist is disabled in read-only mode.'});
       if(path==='/api/watch'){

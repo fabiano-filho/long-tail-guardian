@@ -1,4 +1,4 @@
-// Deterministic sample shown only in explicit no-key demo mode.
+// Deterministic sample used only on explicit sample requests.
 
 function seededRandom(seed) {
   let s = seed >>> 0;

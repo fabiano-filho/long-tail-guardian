@@ -26,7 +26,8 @@ function form(id,out,run){
 const titles={green:'Fewer warning signs',yellow:'Be careful',red:'High observed risk'};
 const mints={demo:'demo-longtail',bonk:'DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263',boden:'3psH1Mj1f7yUfaD5gh6Zj7epE8hhrMkMETgv5TshQA4o'};
 let activeMint=null,lastCurve=null,lastQuery=null;
-const limit=(title,detail)=>'<section class="card limit"><p class="eyebrow">DATA LIMIT</p><h2>'+esc(title)+'</h2><p>'+esc(detail)+'</p></section>';
+const sampleAction='<button id="sample-instead" class="quiet" type="button">Try the sample instead</button>';
+const limit=(title,detail,action='')=>'<section class="card limit"><p class="eyebrow">DATA LIMIT</p><h2>'+esc(title)+'</h2><p>'+esc(detail)+'</p>'+action+'</section>';
 function verdict(t){
   if(!t?.risk)return limit('We could not conclude',t?.riskStatus==='history-unavailable'?'The historical price service is temporarily unavailable.':'There are not enough consecutive daily prices to score this token.');
   const {risk}=t;
@@ -37,21 +38,23 @@ function verdict(t){
     }).join('')+'</ul><div class="stats">'+stat('Price',usd(t.priceUsd,true))+stat('Market cap / valuation',marketUsd(t.marketCapUsd))+stat('DEX liquidity',marketUsd(t.liquidityUsd))+stat('24h volume',marketUsd(t.volume24hUsd))+'</div><p class="sub">A dash means the data source did not return a value. Valuation may use the fully diluted value if market cap is missing.</p></section>';
 }
 function comparison(d){
-  if(d.historyStatus!=='available')return limit(d.historyStatus==='unavailable'?'Historical data is unavailable':'Not enough price history',d.historyIssue||'We cannot simulate recurring purchases for this token.');
+  if(d.historyStatus!=='available')return limit(d.historyStatus==='unavailable'?'Historical data is unavailable':'Not enough price history',d.historyIssue||'We cannot simulate recurring purchases for this token.',d.source==='demo'?'':sampleAction);
   const q=d.exit;
-  const quote=q.status==='quoted' ? '<strong>'+esc(q.estimatedUsdc)+' <small>USDC</small></strong>' :
-    '<p class="quote-limit">'+esc(q.status==='no-route'?'No quote found on the routes we checked':d.source==='demo'?'No live quote for sample data':'We couldn’t get a quote right now')+'</p>';
-  const quantity=q.quantity??String(d.units);
-  return '<section class="receipt" aria-label="Exit quote"><div class="quote-panel"><header class="receipt-head"><h2><span class="token-mark" aria-hidden="true">'+esc((d.token.symbol||d.token.name||'?').slice(0,1).toUpperCase())+'</span>'+esc(d.token.symbol||d.token.name)+'</h2><span class="not-trade">No trade made</span></header>'+
-    '<p class="eyebrow">'+(d.source==='demo'?'Example only · no live quote':'Estimated sale proceeds now')+'</p><div class="exit-amount">'+quote+'</div>'+
-    (q.status==='quoted'?'<p class="quote-explainer">Estimated proceeds for selling the tokens in this simulation. Nothing was sold. USDC is a digital currency designed to track the US dollar.</p>':
-      d.source==='demo'?'<p class="quote-explainer">The sample shows only how the simulation works.</p>':
-      '<p class="quote-explainer">This doesn’t mean the token can’t be sold.</p><button id="retry-quote" class="quiet" type="button">Try again</button><p id="retry-note" class="quote-meta" role="status"></p>')+
-    '<p class="receipt-size">For '+esc(quantity)+' '+esc(d.token.symbol||'tokens')+'</p>'+
+  const sample=d.source==='demo';
+  const quote=sample?'<strong>'+usd(d.finalValue)+'</strong>':q.status==='quoted' ? '<strong>'+esc(q.estimatedUsdc)+' <small>USDC</small></strong>' :
+    '<p class="quote-limit">'+esc(q.status==='no-route'?'No quote found on the routes we checked':'We couldn’t get a quote right now')+'</p>';
+  const rawUnits=Number(q.quantity??d.units);
+  const quantity=new Intl.NumberFormat('en-US',{maximumFractionDigits:rawUnits<1?6:2}).format(rawUnits);
+  const shownQuantity=rawUnits>0&&rawUnits<0.000001?'less than 0.000001':'about '+quantity;
+  return '<section class="receipt" aria-label="'+(sample?'Sample estimate':'Exit quote')+'"><div class="quote-panel"><header class="receipt-head"><h2><span class="token-mark" aria-hidden="true">'+esc((d.token.symbol||d.token.name||'?').slice(0,1).toUpperCase())+'</span>'+esc(d.token.symbol||d.token.name)+'</h2><span class="not-trade">No trade made</span></header>'+
+    '<p class="eyebrow">'+(sample?'Estimated value at the last daily price · sample only':'Estimated sale proceeds now')+'</p><div class="exit-amount">'+quote+'</div>'+
+    (sample?'<p class="quote-explainer">Fictional example. This is a theoretical value, not a sale quote.</p>':q.status==='quoted'?'<p class="quote-explainer">Estimated proceeds for selling the tokens in this simulation. Nothing was sold. USDC is a digital currency designed to track the US dollar.</p>':
+      '<p class="quote-explainer">This doesn’t mean the token can’t be sold.</p><div class="recovery"><button id="retry-quote" class="quiet" type="button">Try again</button>'+sampleAction+'</div><p id="retry-note" class="quote-meta" role="status"></p>')+
+    (sample?'':'<p class="receipt-size">For '+esc(shownQuantity)+' '+esc(d.token.symbol||'tokens')+'</p>')+
     (q.checkedAt?'<p class="quote-meta">'+esc(q.checkedAt.slice(0,10)+' · '+q.checkedAt.slice(11,16)+' UTC')+' <span aria-hidden="true">/</span> Jupiter Metis</p>':'')+'</div>'+
     '<dl class="ledger"><div><dt>Amount you would have put in <small class="ledger-rule">US$100 every 7 days</small></dt><dd>'+usd(d.totalInvested)+'</dd></div>'+
-    '<div><dt>Estimated value at the last daily price</dt><dd>'+usd(d.finalValue)+'</dd></div></dl>'+
-    '<p class="receipt-note">Daily-price value is theoretical. The quote covers only routes checked.</p></section>';
+    (sample?'':'<div><dt>Estimated value at the last daily price</dt><dd>'+usd(d.finalValue)+'</dd></div>')+'</dl>'+
+    (sample?'':'<p class="receipt-note">Daily-price value is theoretical. The quote covers only routes checked.</p>')+'</section>';
 
 }
 function chart(){
@@ -78,13 +81,18 @@ function chart(){
 }
 const f=$('analyze-form'),input=$('analyze-q'),button=$('analyze-button'),result=$('analyze-result'),err=$('input-error');
 const setStatus=t=>{$('analyze-status').textContent=t;};
+function bindSample(){
+  $('sample-instead')?.addEventListener('click',()=>{
+    if(!button.disabled){input.value=mints.demo;return analyze();}
+  });
+}
 async function analyze({retry=false}={}){
   if(button.disabled)return;
   const q=retry?lastQuery:input.value.trim();
   if(!q)return;
   err.hidden=true;input.removeAttribute('aria-invalid');
   if(!/^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(q)&&q!=='demo-longtail'){
-    err.textContent='Paste a valid Solana token address, or try BONK or BODEN below.';err.hidden=false;input.setAttribute('aria-invalid','true');input.focus();return;
+    err.textContent='Paste a valid Solana token address, or choose an example above.';err.hidden=false;input.setAttribute('aria-invalid','true');input.focus();return;
   }
   button.disabled=true;button.textContent='Analyzing…';result.setAttribute('aria-busy','true');
   if(!retry){$('trend').hidden=true;$('chart-section').hidden=true;$('chart-section').open=false;$('analysis-details').innerHTML='';lastCurve=null;activeMint=null;$('watch-use').hidden=true;}
@@ -111,6 +119,7 @@ async function analyze({retry=false}={}){
     }else{
       result.innerHTML+=verdict(d.assessment);
     }
+    bindSample();
     activeMint=d.token?.address??null;$('watch-use').hidden=!activeMint;
     setStatus('Analysis ready.');
     if(d.historyStatus==='available'){
@@ -125,9 +134,10 @@ async function analyze({retry=false}={}){
       setStatus('Still unavailable. Your previous simulation has been kept.');
       return;
     }
-    result.innerHTML=limit('We could not conclude',e.status===404?'The token was not found in the sources we checked.':'Live data is unavailable right now. No risk score or simulation was generated.');
+    result.innerHTML=limit('We could not conclude',e.status===404?'The token was not found in the sources we checked.':'Live data is unavailable right now. No risk score or simulation was generated.',q===mints.demo?'':sampleAction);
+    bindSample();
     setStatus('Analysis unavailable.');
-  }finally{button.disabled=false;button.textContent='Check exit';result.setAttribute('aria-busy','false');}
+  }finally{button.disabled=false;button.textContent='Check this token';result.setAttribute('aria-busy','false');}
 }
 f.addEventListener('submit',e=>{e.preventDefault();return analyze();});
 for(const [name,mint] of Object.entries(mints)) $('example-'+name).addEventListener('click',()=>{if(!button.disabled){input.value=mint;return analyze();}});
@@ -153,9 +163,8 @@ $('watch-check').addEventListener('click',async()=>{
   }catch(e){status(e.message,true);}finally{b.disabled=false;}
 });
 api('/api/status').then(s=>{
-  $('connection').textContent=s.demo?'NO LIVE KEY · Try demo-longtail for sample data':'LIVE CONFIGURED · Each result shows its source';
+  $('connection').textContent=s.demo?'Live data is not configured. Sample data is available.':'LIVE CONFIGURED · Each result shows its source';
   $('connection').classList.toggle('demo',s.demo);
-  $('example-demo').hidden=!s.demo;
   if(s.readOnly)return;
   $('watch').hidden=false;
   refresh().catch(e=>status(e.message,true));

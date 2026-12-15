@@ -38,3 +38,5 @@ main{width:min(100% - 32px,700px)}
 
 /* Keep the example easy to find without adding a new panel. */
 .search-fields .examples{margin:0 0 14px;flex-wrap:wrap}.quote-explainer{font-size:.9rem;color:#e1eee4;max-width:50ch;margin:.55em 0}.quote-panel button.quiet{color:#f4f8ed;border-color:#c6ded0;background:transparent}.ledger-rule{display:block;font-size:.75rem;margin-top:.2em;font-weight:400}.receipt-note{max-width:60ch}
+
+.recovery{display:flex;flex-wrap:wrap;gap:8px;margin:.6em 0}.search-fields .examples button{min-height:44px}.limit .quiet{margin-top:4px}

@@ -15,7 +15,7 @@ test('UI script submits the real HTTP flow and renders separate results and the 
     getContext(){return {setTransform(){},fillText(){},arc(){},fill(){},clearRect(){},beginPath(){},moveTo(){},lineTo(){},stroke(){}};},
     width:840,height:250
   }]));
-  for(const id of ['retry-quote','retry-note'])els.set(id,{
+  for(const id of ['retry-quote','retry-note','sample-instead'])els.set(id,{
     textContent:'',addEventListener(name,fn){this[name]=fn;}
   });
   let failBodenLookup=false;
@@ -48,7 +48,7 @@ test('UI script submits the real HTTP flow and renders separate results and the 
   assert.match(both,/480 <small>USDC/);
   assert.match(both,/Nothing was sold.*USDC is a digital currency designed to track the US dollar/);
   assert.match(both,/US\$100 every 7 days/);
-  assert.match(both,/For [0-9.]+ tokens/);assert.match(both,/2026-12-09 · 02:00 UTC/);assert.match(both,/Metis/);
+  assert.match(both,/For about [0-9.,]+ tokens/);assert.match(both,/2026-12-09 · 02:00 UTC/);assert.match(both,/Metis/);
   assert.equal($('chart-section').hidden,false);
   assert.equal($('trend').hidden,false);
   const noRoute=await check('3psH1Mj1f7yUfaD5gh6Zj7epE8hhrMkMETgv5TshQA4o');
@@ -71,4 +71,11 @@ test('UI script submits the real HTTP flow and renders separate results and the 
   assert.doesNotMatch(unavailable,/DEMO|480|Amount you would have put in/);
   assert.equal($('chart-section').hidden,true);
   assert.equal($('trend').hidden,true);
+  assert.match(unavailable,/Try the sample instead/);
+  await $('sample-instead').click();
+  const sample=$('analyze-result').innerHTML;
+  assert.match(sample,/Estimated value at the last daily price · sample only.*<strong>\$[\d,.]+<\/strong>/);
+  assert.match(sample,/Fictional example.*not a sale quote/);
+  assert.doesNotMatch(sample,/USDC|480|Jupiter/);
+  assert.equal($('trend').hidden,false);
 });
