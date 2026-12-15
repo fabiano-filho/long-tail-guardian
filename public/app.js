@@ -41,14 +41,16 @@ function verdict(t){
 const planLabel=d=>'US$'+d.plan.amount+' '+(d.plan.monthly?'monthly':d.plan.days===1?'daily':'every '+d.plan.days+' days');
 function principal(d){
   const q=d.exit,r=q.recovery;
-  let text;
+  let text,title;
   if(r){
+    title='Break even with '+(r.percent<0.01?'&lt;0.01':esc(r.percent))+'% of tokens';
     text='Selling about <b>'+(r.percent===0?'less than 0.01':esc(r.percent))+'%</b> could cover your contributions. The smallest sale we checked that covered the target was '+esc(r.quantity)+' '+esc(d.token.symbol)+' for '+esc(r.estimatedUsdc)+' USDC. You would keep <b>'+esc(r.remaining)+' '+esc(d.token.symbol)+'</b>.';
   }else if(Number(q.estimatedUsdc)<d.totalInvested){
     const needed=(d.totalInvested/Number(q.estimatedUsdc)-1)*100;
+    title='To break even · +'+(needed<0.1?'&lt;0.1':needed.toFixed(1))+'%';
     text='To break even, estimated proceeds would have to rise by <b>'+(needed<0.1?'less than 0.1':needed.toFixed(1))+'%</b> to cover your contributions. This calculation assumes 1 USDC ≈ $1. It is not a forecast.';
   }else return '';
-  return '<div class="principal"><h3>Can I get my investment back?</h3><progress max="100" value="'+Math.min(100,100*Number(q.estimatedUsdc)/d.totalInvested)+'"></progress><p>'+text+'</p></div>';
+  return '<div class="principal"><progress aria-label="Capital recovered" max="100" value="'+Math.min(100,100*Number(q.estimatedUsdc)/d.totalInvested)+'"></progress><details><summary>'+title+'</summary><p>'+text+'</p></details></div>';
 }
 let selected=0,previousPlan;
 const slider=$('timeline');
@@ -56,21 +58,25 @@ function explore(index){
   const curve=lastCurve.curve;
   selected=Math.max(0,Math.min(index,curve.length-1));
   slider.value=String(selected);
+  for(const id of ['best','worst','latest']){
+    $(id).setAttribute('aria-pressed',String($(id).point===selected));
+  }
   const p=curve[selected],diff=p.value-p.invested;
   slider.setAttribute('aria-valuetext',dt(p.t)+' UTC, '+usd(p.value));
-  $('snapshot').innerHTML='<b>'+dt(p.t)+' UTC · Historical value</b><div>'+usd(p.value)+' on '+usd(p.invested)+' invested</div><strong>'+usd(diff)+' ('+(100*diff/p.invested).toFixed(1)+'%)</strong>';
+  $('snapshot').innerHTML='<b>'+dt(p.t)+' UTC</b><div>'+usd(p.value)+' on '+usd(p.invested)+' invested</div><strong>'+usd(diff)+' ('+(100*diff/p.invested).toFixed(1)+'%)</strong>';
   chart();
 }
 function historyTools(d){
   const curve=d.curve;
-  $('history-title').textContent=d.source==='demo'?'Fictional sample · Time machine':'Time machine';
+  $('history-title').textContent=d.source==='demo'?'Fictional sample':'';
   const pnl=p=>Math.round((p.value-p.invested)*100);
   const best=curve.reduce((a,b)=>pnl(a)>=pnl(b)?a:b);
   const positive=curve.filter(p=>pnl(p)>0);
   slider.max=String(curve.length-1);
-  $('best').onclick=()=>explore(curve.indexOf(best));
-  $('worst').onclick=()=>explore(curve.findIndex(p=>p.t===d.worst.t));
-  $('latest').onclick=()=>explore(curve.length-1);
+  for(const [id,point] of Object.entries({best:curve.indexOf(best),worst:curve.findIndex(p=>p.t===d.worst.t),latest:curve.length-1})){
+    $(id).point=point;
+    $(id).onclick=()=>explore(point);
+  }
   $('history-summary').textContent=positive.length+' of '+curve.length+' days above contributions.'+(positive.length?' Last above on '+dt(positive.at(-1).t)+' UTC.':'')+' Historical prices only. Drag the chart or use the slider.';
   $('share-card').hidden=!globalThis.navigator?.canShare;
   $('card-status').textContent='';
@@ -84,7 +90,16 @@ function scrub(e){
 }
 plot.addEventListener('pointerdown',e=>{plot.setPointerCapture(e.pointerId);scrub(e);});
 plot.addEventListener('pointermove',e=>{if(plot.hasPointerCapture(e.pointerId))scrub(e);});
-for(const n of [10,50,100])$('set'+n).addEventListener('click',()=>{$('amount').value=String(n);});
+const presets=[10,50,100];
+function syncAmount(){
+  for(const n of presets)$('set'+n).setAttribute('aria-pressed',String(Number($('amount').value)===n));
+}
+for(const n of presets)$('set'+n).addEventListener('click',()=>{
+  $('amount').value=String(n);
+  syncAmount();
+});
+$('amount').addEventListener('input',syncAmount);
+syncAmount();
 $('frequency').addEventListener('change',()=>{
   const monthly=$('frequency').value==='monthly';
   const period=$('period');
@@ -96,28 +111,28 @@ async function exportCard(share){
   const canvas=document.createElement('canvas');
   canvas.width=1080;canvas.height=1260;
   const ctx=canvas.getContext('2d');
-  ctx.fillStyle='#103b30';ctx.fillRect(0,0,1080,1260);
-  function line(t,y,size,color='#faf8ef'){
+  ctx.fillStyle='#f1f5ff';ctx.fillRect(0,0,1080,1260);
+  function line(t,y,size,color='#1b2540'){
     ctx.fillStyle=color;ctx.font='600 '+size+'px Arial';ctx.fillText(t,72,y,936);
   }
-  const lime='#b8efb3';
-  line('LONG TAIL GUARDIAN    /    SOLANA',100,34,lime);
+  const accent='#065bcf';
+  line('LONG TAIL GUARDIAN    /    SOLANA',100,34,accent);
   line((d.token.symbol||'Token')+'  ·  '+(d.source==='demo'?'FICTIONAL SAMPLE':'SIMULATED BUYS'),205,44);
   line(live?(100*Number(q.estimatedUsdc)/d.totalInvested).toFixed(1)+'%':usd(d.finalValue),380,140);
-  line(live?'Estimated recovery · 1 USDC ≈ $1':'Historical value only · No sale quote',450,42,lime);
+  line(live?'Estimated recovery · 1 USDC ≈ $1':'Historical value only · No sale quote',450,42,accent);
   const max=Math.max(...d.curve.flatMap(p=>[p.invested,p.value]));
   for(const key of ['invested','value']){
-    ctx.beginPath();ctx.strokeStyle=key==='value'?lime:'#94aaa5';ctx.lineWidth=7;
+    ctx.beginPath();ctx.strokeStyle=key==='value'?accent:'#808ba0';ctx.lineWidth=7;
     d.curve.forEach((p,i)=>ctx.lineTo(72+i*936/(d.curve.length-1),760-240*p[key]/max));ctx.stroke();
   }
-  line('Green = position     /     Gray = contributions',815,30);
+  line('Blue = position     /     Gray = contributions',815,30);
   line(usd(d.totalInvested)+' invested · '+d.buyCount+' buys · '+planLabel(d),900,38);
   line(dt(d.start)+' to '+dt(d.end)+' UTC',965,35);
   if(live){
-    line('Jupiter estimate   '+q.estimatedUsdc+' USDC',1040,46,lime);
+    line('Jupiter estimate   '+q.estimatedUsdc+' USDC',1040,46,accent);
     line(q.checkedAt.replace('T',' ').slice(0,19)+' UTC · No trade made',1100,32);
   }
-  line(d.source==='demo'?'Fictional data for illustration only':'Data provided by CoinGecko · Excludes taxes and network fees',1190,29,lime);
+  line(d.source==='demo'?'Fictional data for illustration only':'Data provided by CoinGecko · Excludes taxes and network fees',1190,29,accent);
   const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/png'));
   const file=new File([blob],'guardian-recovery.png',{type:'image/png'});
   if(share&&navigator.canShare?.({files:[file]}))return navigator.share({files:[file]});
@@ -143,34 +158,35 @@ function recoveryReport(d){
   const caption=diff===0?'Even with your contributions to the cent':usd(Math.abs(delta))+(diff<0?' short of':' above')+' your contributions';
   const equivalent=proceeds*d.buyCount/d.totalInvested;
   return '<section class="recover"><h2>'+(pct<100&&pct>=99.95?'&lt;100':pct.toFixed(1))+'% of your money back</h2>'+
-    '<p>'+caption+' · About '+equivalent.toFixed(1)+' '+(d.plan.monthly?'monthly':d.plan.days===1?'daily':'weekly')+' payments out of '+esc(d.buyCount)+'</p>'+
+    principal(d)+'<details class="routes"><summary>Compare sale sizes</summary><p>'+caption+' · About '+equivalent.toFixed(1)+' '+(d.plan.monthly?'monthly':d.plan.days===1?'daily':'weekly')+' payments out of '+esc(d.buyCount)+'</p>'+
     '<p class="sub">Assumes 1 USDC ≈ $1. Estimates exclude network fees and taxes.</p>'+
-    principal(d)+'<a class="history-link" href="#trend">Explore daily history &amp; save card ↓</a>'+breakdown+(rows.length>1?'<h3>What if you sold less?</h3><table><thead><tr><th>Sell</th>'+
+    breakdown+(rows.length>1?'<table><thead><tr><th>Sell</th>'+
       (fresh?'<th>Market (USD)</th>':'')+'<th>Quote (USDC)</th></tr></thead><tbody>'+
       rows.map(r=>'<tr><th scope="row">'+esc(r.percent)+'%</th>'+
         (fresh?'<td>'+usd(Number(r.quantity)*spot)+'</td>':'')+
         '<td>'+(r.status==='quoted'?Number(r.estimatedUsdc).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:6}):'Unavailable')+'</td></tr>').join('')+
       '</tbody></table><p class="sub">Each row is a separate Jupiter estimate. Do not add them together.</p>':'')+
-    (fresh?'<p class="sub">CoinGecko market price updated '+esc(new Date(stamp).toISOString().slice(11,19))+' UTC. Differences can reflect timing, fees and liquidity.</p>':'<p class="sub">No verified market price within five minutes of this quote.</p>')+'</section>';
+    (fresh?'<p class="sub">CoinGecko market price updated '+esc(new Date(stamp).toISOString().slice(11,19))+' UTC. Differences can reflect timing, fees and liquidity.</p>':'<p class="sub">No verified market price within five minutes of this quote.</p>')+'</details></section>';
 }
 function comparison(d){
   if(d.historyStatus!=='available')return limit(d.historyStatus==='unavailable'?'Historical data is unavailable':'Not enough price history',d.historyIssue||'We cannot simulate recurring purchases for this token.',d.source==='demo'?'':sampleAction);
   const q=d.exit;
   const sample=d.source==='demo';
-  const quote=sample?'<strong>'+usd(d.finalValue)+'</strong>':q.status==='quoted' ? '<strong>'+esc(Number(q.estimatedUsdc).toLocaleString('en-US',{maximumFractionDigits:6}))+' <small>USDC</small></strong>' :
+  const quote=sample?'<strong>'+usd(d.finalValue)+'</strong>':q.status==='quoted' ? '<strong>'+esc(Number(q.estimatedUsdc).toLocaleString('en-US',{maximumFractionDigits:Number(q.estimatedUsdc)<1?6:2}))+' <small>USDC</small></strong>' :
     '<p class="quote-limit">'+esc(q.status==='no-route'?'No quote found on the routes we checked':'We couldn’t get a quote right now')+'</p>';
   const rawUnits=Number(q.quantity??d.units);
   const quantity=new Intl.NumberFormat('en-US',{maximumFractionDigits:rawUnits<1?6:2}).format(rawUnits);
   const shownQuantity=rawUnits>0&&rawUnits<0.000001?'less than 0.000001':'about '+quantity;
   return '<section class="receipt" aria-label="'+(sample?'Sample estimate':'Exit quote')+'"><div class="quote-panel"><header class="receipt-head"><h2><span class="token-mark" aria-hidden="true">'+esc((d.token.symbol||d.token.name||'?').slice(0,1).toUpperCase())+'</span>'+esc(d.token.symbol||d.token.name)+'</h2><span class="not-trade">No trade made</span></header>'+
-    '<p class="eyebrow">'+(sample?'Estimated value at the last daily price · sample only':'Estimated sale proceeds now')+'</p><div class="exit-amount">'+quote+'</div>'+
-    (sample?'<p class="quote-explainer">Fictional example. This is a theoretical value, not a sale quote.</p>':q.status==='quoted'?'<p class="quote-explainer">Estimated proceeds for selling the tokens in this simulation. Nothing was sold. USDC is a digital currency designed to track the US dollar.</p>':
+    '<p class="eyebrow">'+(sample?'Estimated value at the last daily price · sample only':'Estimated sale')+'</p><div class="exit-amount">'+quote+'</div>'+
+    (sample?'<p class="quote-explainer">Fictional example. This is a theoretical value, not a sale quote.</p>':q.status==='quoted'?'':
       '<p class="quote-explainer">This doesn’t mean the token can’t be sold.</p><div class="recovery"><button id="retry-quote" class="quiet" type="button">Try again</button>'+sampleAction+'</div><p id="retry-note" class="quote-meta" role="status"></p>')+
-    (sample?'':'<p class="receipt-size">For '+esc(shownQuantity)+' '+esc(d.token.symbol||'tokens')+'</p>')+
+    (sample?'':'<details class="quote-info"><summary>Quote details</summary><p class="receipt-size">For '+esc(shownQuantity)+' '+esc(d.token.symbol||'tokens')+'</p>')+
+    (q.status==='quoted'?'<p>'+esc(q.estimatedUsdc)+' USDC · Nothing was sold. USDC is a digital currency designed to track the US dollar.</p>':'')+(sample?'':'</details>')+
     (q.checkedAt?'<p class="quote-meta">'+esc(q.checkedAt.slice(0,10)+' · '+q.checkedAt.slice(11,16)+' UTC')+' <span aria-hidden="true">/</span> Jupiter Metis</p>':'')+'</div>'+
-    recoveryReport(d)+'<dl class="ledger"><div><dt>Amount you would have put in <small class="ledger-rule">'+planLabel(d)+' · '+esc(d.buyCount)+' buys<br>'+dt(d.start)+' to '+dt(d.end)+' UTC</small></dt><dd>'+usd(d.totalInvested)+'</dd></div>'+
-    (sample?'':'<div><dt>Estimated value at the last daily price<small class="ledger-rule">'+dt(d.end)+' UTC</small></dt><dd>'+usd(d.finalValue)+'</dd></div>')+'</dl>'+
-    (sample?'':'<p class="receipt-note">Daily-price value is theoretical. The quote covers only routes checked.</p>')+'</section>';
+    recoveryReport(d)+'<dl class="ledger"><div><dt>Simulated buys <small class="ledger-rule">'+planLabel(d)+' · '+esc(d.buyCount)+' buys<br>'+dt(d.start)+' to '+dt(d.end)+' UTC</small></dt><dd>'+usd(d.totalInvested)+'</dd></div>'+
+    (sample?'':'<div><dt>Last daily value<small class="ledger-rule">'+dt(d.end)+' UTC</small></dt><dd>'+usd(d.finalValue)+'</dd></div>')+'</dl>'+
+    (sample?'':'<p class="receipt-note">1 USDC ≈ $1 · Excludes network fees and taxes.</p>')+'</section>';
 
 }
 function chart(){
@@ -180,25 +196,25 @@ function chart(){
   const {curve,worst}=lastCurve, left=56, top=14, right=w-14,bottom=h-32;
   const max=Math.max(...curve.map(p=>Math.max(p.invested,p.value)),1)*1.08;
   const x=i=>left+(curve[i].t-curve[0].t)/Math.max(1,curve.at(-1).t-curve[0].t)*(right-left), y=v=>bottom-v/max*(bottom-top);
-  ctx.font='11px system-ui';ctx.fillStyle='#535b52';ctx.strokeStyle='#deded6';ctx.lineWidth=1;
+  ctx.font='11px system-ui';ctx.fillStyle='#626976';ctx.strokeStyle='#e4e9f1';ctx.lineWidth=1;
   const axis=new Intl.NumberFormat('en-US',{notation:'compact',maximumFractionDigits:1});
   for(let i=0;i<=2;i++){const v=max*i/2, yy=y(v);ctx.fillText('$'+axis.format(v),3,yy+4);ctx.beginPath();ctx.moveTo(left,yy);ctx.lineTo(right,yy);ctx.stroke();}
   ctx.fillText(dt(curve[0].t),left,h-8);ctx.textAlign='right';ctx.fillText(dt(curve.at(-1).t),right,h-8);
   if(ctx.fill&&ctx.closePath){
     ctx.beginPath();curve.forEach((p,i)=>ctx[i?'lineTo':'moveTo'](x(i),y(p.value)));
-    ctx.lineTo(right,bottom);ctx.lineTo(left,bottom);ctx.closePath();ctx.fillStyle='#dcece1';ctx.fill();
+    ctx.lineTo(right,bottom);ctx.lineTo(left,bottom);ctx.closePath();ctx.fillStyle='#e3efff';ctx.fill();
   }
-  for(const [key,color] of [['invested','#68796f'],['value','#185742']]){
+  for(const [key,color] of [['invested','#8895a7'],['value','#0972ed']]){
     ctx.beginPath();ctx.strokeStyle=color;ctx.lineWidth=2.5;
     curve.forEach((p,i)=>ctx[i?'lineTo':'moveTo'](x(i),y(p[key])));ctx.stroke();
   }
   if(curve[selected]){
     const xx=x(selected);
-    ctx.beginPath();ctx.strokeStyle='#375949';ctx.lineWidth=1;ctx.moveTo(xx,top);ctx.lineTo(xx,bottom);ctx.stroke();
-    ctx.beginPath();ctx.fillStyle='#12573d';ctx.arc(xx,y(curve[selected].value),5,0,Math.PI*2);ctx.fill();
+    ctx.beginPath();ctx.strokeStyle='#4774b0';ctx.lineWidth=1;ctx.moveTo(xx,top);ctx.lineTo(xx,bottom);ctx.stroke();
+    ctx.beginPath();ctx.fillStyle='#086ae5';ctx.arc(xx,y(curve[selected].value),5,0,Math.PI*2);ctx.fill();
   }
   const i=curve.findIndex(p=>p.t===worst.t);
-  if(i>=0&&worst.pnl<0){ctx.fillStyle='#81460e';ctx.beginPath();ctx.arc(x(i),y(curve[i].value),5,0,2*Math.PI);ctx.fill();}
+  if(i>=0&&worst.pnl<0){ctx.fillStyle='#d67000';ctx.beginPath();ctx.arc(x(i),y(curve[i].value),5,0,2*Math.PI);ctx.fill();}
 }
 const f=$('analyze-form'),input=$('analyze-q'),button=$('analyze-button'),result=$('analyze-result'),err=$('input-error');
 const setStatus=t=>{$('analyze-status').textContent=t;};
@@ -223,7 +239,7 @@ async function analyze({retry=false}={}){
   button.disabled=true;button.textContent='Analyzing…';result.setAttribute('aria-busy','true');
   if(!retry){$('trend').hidden=true;$('chart-section').hidden=true;$('chart-section').open=false;$('analysis-details').innerHTML='';lastCurve=null;activeMint=null;$('watch-use').hidden=true;}
   setStatus('Checking the token and available exit routes.');
-  if(!retry)result.innerHTML='<p role="status">Checking prices and Solana routes…</p><div class="card skeleton" aria-hidden="true"><span></span><span></span><span></span></div>';
+  if(!retry)result.innerHTML='<div class="loading" role="status">Checking prices and routes…</div>';
   try{
     const d=await api('/api/analyze?'+new URLSearchParams({q,...plan}));
     if(retry&&d.historyStatus!=='available')throw new Error('Retry did not return a complete result.');
@@ -239,7 +255,7 @@ async function analyze({retry=false}={}){
       $('trend').hidden=false;
       const loss=$('trend-loss');
       loss.hidden=!(worst.pnl<0);
-      loss.textContent=worst.pnl<0?'Worst open loss '+usd(worst.pnl):'';
+      loss.textContent=worst.pnl<0?'Worst loss '+usd(worst.pnl):'';
       historyTools(d);
       $('intro').hidden=true;$('search-summary').hidden=false;$('search').open=false;
     }else{
@@ -251,7 +267,7 @@ async function analyze({retry=false}={}){
     if(d.historyStatus==='available'){
       result.setAttribute('tabindex','-1');
       result.focus({preventScroll:true});
-      result.scrollIntoView?.({block:'start'});
+      globalThis.scrollTo?.(0,0);
     }
   }catch(e){
     if(retry){
@@ -263,7 +279,7 @@ async function analyze({retry=false}={}){
     result.innerHTML=limit('We could not conclude',e.status===404?'The token was not found in the sources we checked.':'Live data is unavailable right now. No risk score or simulation was generated.',q===mints.demo?'':sampleAction);
     bindSample();
     setStatus('Analysis unavailable.');
-  }finally{$('controls').disabled=false;button.disabled=false;button.textContent='Check this token';result.setAttribute('aria-busy','false');}
+  }finally{$('controls').disabled=false;button.disabled=false;button.textContent='Check';result.setAttribute('aria-busy','false');}
 }
 f.addEventListener('submit',e=>{e.preventDefault();return analyze();});
 for(const [name,mint] of Object.entries(mints)) $('example-'+name).addEventListener('click',()=>{if(!button.disabled){input.value=mint;return analyze();}});

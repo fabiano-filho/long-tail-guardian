@@ -4,7 +4,7 @@
 
 [Open the live app](https://review--long-tail-guardian-preview.netlify.app) · [Consumer Apps track](https://superteam.fun/earn/listing/long-tail-consumer-apps-with-coingecko-data)
 
-Choose **Try with BONK**. Guardian reconstructs weekly purchases and asks Jupiter for the proceeds of selling that exact position. Read the result in weekly payments recovered, then compare smaller sales. No wallet, signing, orders or transfers.
+Choose **Try with BONK**. Guardian reconstructs weekly purchases and asks Jupiter for the proceeds of selling that exact position. Open **Compare sale sizes** to see equivalent payments and smaller sale quotes. No wallet, signing, orders or transfers.
 
 ## Run locally
 
@@ -24,7 +24,7 @@ For live data copy .env.example to .env, enter your CoinGecko Analyst key as COI
 ## Try three scenarios
 
 1. Start with BONK at $100 weekly for 180 days. Compare the full quote with contributions. If proceeds are short, Guardian calculates the percentage increase in sale proceeds needed to break even.
-2. Change the window to 30 days and choose BODEN. When a full quote covers the target, Guardian checks up to two extra sizes and shows the smallest verified sale among the quotes that cover it. Results move with the market. There is no guarantee of a minimum or execution.
+2. Open **Edit simulation**, change the window to 30 days and choose BODEN. When a full quote covers the target, Guardian checks up to two extra sizes and shows the smallest verified sale among the quotes that cover it. Results move with the market. There is no guarantee of a minimum or execution.
 3. Drag across the time machine or move the slider with the keyboard. Best and worst are ranked by dollar profit or loss after deposits. Save a PNG, or share it on supported devices.
 
 Choose a preset or enter USD to the cent. Daily and weekly plans use 30, 90 or 180 available observations. Calendar months use 90 or 180, clamping to the last day of shorter months. At least two purchases are required. The dates shown are the actual data range.
